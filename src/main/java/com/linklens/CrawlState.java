@@ -1,10 +1,9 @@
 package com.linklens;
 
 import java.util.Set;
-import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.BlockingQueue;
 
 public class CrawlState {
 
@@ -14,9 +13,9 @@ public class CrawlState {
     private final Set<String> discoveredUrls =
             ConcurrentHashMap.newKeySet();
 
-    private final AtomicInteger activePages = new AtomicInteger(0);
-
     private final int maxPages;
+
+    private int activePages = 0;
 
     public CrawlState(int maxPages) {
         this.maxPages = maxPages;
@@ -30,33 +29,35 @@ public class CrawlState {
 
         if (discoveredUrls.add(url)) {
             urlQueue.add(url);
+            notifyAll();
             return true;
         }
 
         return false;
     }
 
-    public BlockingQueue<String> getUrlQueue() {
-        return urlQueue;
+    public synchronized String takeNextUrl()
+            throws InterruptedException {
+
+        while (urlQueue.isEmpty() && activePages > 0) {
+            wait();
+        }
+
+        if (urlQueue.isEmpty()) {
+            return null;
+        }
+
+        activePages++;
+
+        return urlQueue.remove();
     }
 
-    public boolean isDiscovered(String url) {
-        return discoveredUrls.contains(url);
+    public synchronized void pageFinished() {
+        activePages--;
+        notifyAll();
     }
 
     public int getDiscoveredCount() {
         return discoveredUrls.size();
-    }
-
-    public void pageStarted() {
-        activePages.incrementAndGet();
-    }
-
-    public void pageFinished() {
-        activePages.decrementAndGet();
-    }
-
-    public boolean isFinished() {
-        return urlQueue.isEmpty() && activePages.get() == 0;
     }
 }
