@@ -66,6 +66,7 @@ function App() {
   const [urlSearch, setUrlSearch] = useState('')
   const [urlStatus, setUrlStatus] = useState('All')
   const [urlSort, setUrlSort] = useState('domain')
+  const [selectedUrl, setSelectedUrl] = useState<(typeof urls)[number] | null>(null)
 
   function handleStartCrawl(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -251,7 +252,23 @@ function App() {
               {visibleUrls.length > 0 ? (
                 visibleUrls.map((item) => (
                   <tr key={item.url}>
-                    <td className="domain-cell">{item.url}</td>
+                    <td className="domain-cell">
+  <button
+    type="button"
+    onClick={() => setSelectedUrl(item)}
+    style={{
+      background: 'none',
+      border: 'none',
+      padding: 0,
+      color: '#8da8ff',
+      cursor: 'pointer',
+      font: 'inherit',
+      textAlign: 'left'
+    }}
+  >
+    {item.url}
+  </button>
+</td>
                     <td>{item.title}</td>
                     <td>
                       <span className={`table-status ${item.status.toLowerCase()}`}>
@@ -271,6 +288,61 @@ function App() {
             </tbody>
           </table>
         </div>
+
+        {selectedUrl && (
+          <div
+            style={{
+              marginTop: '20px',
+              padding: '22px',
+              border: '1px solid #30323d',
+              borderRadius: '10px',
+              background: '#101116'
+            }}
+          >
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '12px',
+              marginBottom: '18px'
+            }}>
+              <div>
+                <div className="eyebrow">URL DETAILS</div>
+                <h3 style={{ margin: '8px 0 0' }}>{selectedUrl.title}</h3>
+              </div>
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => setSelectedUrl(null)}
+              >
+                Close
+              </button>
+            </div>
+
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+              gap: '16px'
+            }}>
+              <div>
+                <small>DOMAIN</small>
+                <p>{selectedUrl.url}</p>
+              </div>
+              <div>
+                <small>CRAWL STATUS</small>
+                <p>
+                  <span className={`table-status ${selectedUrl.status.toLowerCase()}`}>
+                    {selectedUrl.status}
+                  </span>
+                </p>
+              </div>
+              <div>
+                <small>RESPONSE TIME</small>
+                <p>{selectedUrl.time}</p>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="demo-note">
           PREVIEW DATA - NOT CONNECTED TO THE JAVA CRAWLER YET
@@ -603,4 +675,5 @@ function App() {
 }
 
 export default App
+
 
