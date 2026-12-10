@@ -1,5 +1,15 @@
+
 import { useState, type FormEvent } from 'react'
 import './App.css'
+
+type Page =
+  | 'Overview'
+  | 'Crawler Control'
+  | 'URL Explorer'
+  | 'Workers'
+  | 'Analytics'
+  | 'Crawl History'
+  | 'Settings'
 
 const workers = [
   { name: 'Worker 01', status: 'Idle', color: 'idle', task: 'Waiting for URLs' },
@@ -12,7 +22,7 @@ const urls = [
   { url: 'en.wikipedia.org', title: 'English Wikipedia', status: 'Completed', time: '1.2s' },
   { url: 'ja.wikipedia.org', title: 'Japanese Wikipedia', status: 'Processing', time: '0.8s' },
   { url: 'de.wikipedia.org', title: 'German Wikipedia', status: 'Completed', time: '1.5s' },
-  { url: 'fr.wikipedia.org', title: 'French Wikipedia', status: 'Queued', time: '—' },
+  { url: 'fr.wikipedia.org', title: 'French Wikipedia', status: 'Queued', time: '-' },
 ]
 
 const icons: Record<string, string> = {
@@ -47,6 +57,7 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
 }
 
 function App() {
+  const [activePage, setActivePage] = useState<Page>('Overview')
   const [modalOpen, setModalOpen] = useState(false)
   const [startUrl, setStartUrl] = useState('https://www.wikipedia.org')
   const [maxPages, setMaxPages] = useState('5')
@@ -58,11 +69,7 @@ function App() {
 
     const pageLimit = Number(maxPages)
 
-    if (
-      !Number.isInteger(pageLimit) ||
-      pageLimit < 1 ||
-      pageLimit > 1000
-    ) {
+    if (!Number.isInteger(pageLimit) || pageLimit < 1 || pageLimit > 1000) {
       setMessage('Maximum pages must be between 1 and 1000.')
       return
     }
@@ -76,12 +83,233 @@ function App() {
       }
 
       setMessage(
-        `Configuration saved: ${parsedUrl.hostname} · ${pageLimit} pages · ${workerCount} workers. Backend connection is not configured yet.`
+        `Configuration saved: ${parsedUrl.hostname} - ${pageLimit} pages - ${workerCount} workers. Backend connection is not configured yet.`
       )
-
       setModalOpen(false)
     } catch {
       setMessage('Please enter a valid starting URL.')
+    }
+  }
+
+  const navigation: { label: Page; icon: string }[] = [
+    { label: 'Overview', icon: 'overview' },
+    { label: 'Crawler Control', icon: 'crawler' },
+    { label: 'URL Explorer', icon: 'urls' },
+    { label: 'Workers', icon: 'workers' },
+    { label: 'Analytics', icon: 'analytics' },
+    { label: 'Crawl History', icon: 'history' },
+    { label: 'Settings', icon: 'settings' },
+  ]
+
+  function PanelHeading({ title, subtitle }: { title: string; subtitle: string }) {
+    return (
+      <div className="panel-heading">
+        <div>
+          <h3>{title}</h3>
+          <p>{subtitle}</p>
+        </div>
+      </div>
+    )
+  }
+
+  function WorkerPanel() {
+    return (
+      <section className="panel">
+        <PanelHeading title="Worker monitor" subtitle="Thread activity overview" />
+        <div className="worker-list">
+          {workers.map((worker) => (
+            <div className="worker-row" key={worker.name}>
+              <div className="worker-symbol">
+                <Icon name="workers" />
+              </div>
+              <div className="worker-info">
+                <strong>{worker.name}</strong>
+                <small>{worker.task}</small>
+              </div>
+              <span className={`worker-status ${worker.color}`}>
+                <i></i>{worker.status}
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+    )
+  }
+
+  function UrlTable() {
+    return (
+      <section className="panel urls-panel">
+        <PanelHeading title="Discovered URLs" subtitle="Recently discovered pages" />
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>DOMAIN</th>
+                <th>PAGE TITLE</th>
+                <th>STATUS</th>
+                <th>RESPONSE TIME</th>
+              </tr>
+            </thead>
+            <tbody>
+              {urls.map((item) => (
+                <tr key={item.url}>
+                  <td className="domain-cell">{item.url}</td>
+                  <td>{item.title}</td>
+                  <td>
+                    <span className={`table-status ${item.status.toLowerCase()}`}>
+                      {item.status}
+                    </span>
+                  </td>
+                  <td>{item.time}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="demo-note">
+          PREVIEW DATA - NOT CONNECTED TO THE JAVA CRAWLER YET
+        </div>
+      </section>
+    )
+  }
+
+  function renderPage() {
+    switch (activePage) {
+      case 'Overview':
+        return (
+          <>
+            <section className="status-banner">
+              <div className="status-icon"><Icon name="network" /></div>
+              <div className="status-copy">
+                <strong>Crawler is ready</strong>
+                <span>Waiting for a crawl session to begin.</span>
+              </div>
+              <div className="ready-label"><i></i> READY</div>
+            </section>
+
+            <section className="stats-grid">
+              {[
+                { title: 'DISCOVERED URLS', value: '0', description: 'Total unique URLs found', icon: 'urls' },
+                { title: 'PAGES CRAWLED', value: '0', description: 'Successfully processed', icon: 'page' },
+                { title: 'FAILED REQUESTS', value: '0', description: 'Requests that encountered errors', icon: 'warning' },
+                { title: 'ACTIVE WORKERS', value: '4 / 4', description: 'Configured worker threads', icon: 'workers' },
+              ].map((stat) => (
+                <article className="stat-card" key={stat.title}>
+                  <div className="stat-top">
+                    <span>{stat.title}</span>
+                    <span className="stat-icon"><Icon name={stat.icon} /></span>
+                  </div>
+                  <h2>{stat.value}</h2>
+                  <p>{stat.description}</p>
+                </article>
+              ))}
+            </section>
+
+            <div className="content-grid">
+              <WorkerPanel />
+              <section className="panel activity-panel">
+                <PanelHeading title="Crawl activity" subtitle="Session performance" />
+                <div className="empty-chart">
+                  <div className="chart-symbol"><Icon name="analytics" size={28} /></div>
+                  <strong>No activity yet</strong>
+                  <span>Start a crawl to see activity here.</span>
+                </div>
+                <div className="chart-footer">
+                  <span>REQUESTS / MIN</span>
+                  <strong>-</strong>
+                </div>
+              </section>
+            </div>
+
+            <UrlTable />
+          </>
+        )
+
+      case 'Crawler Control':
+        return (
+          <section className="panel">
+            <PanelHeading title="Crawler Control" subtitle="Configure and manage crawl sessions" />
+            <p>Set your starting URL, page limit and worker count.</p>
+            <button className="primary-button" onClick={() => setModalOpen(true)}>
+              New crawl
+            </button>
+            <p className="demo-note">The Java crawler API is not connected yet.</p>
+          </section>
+        )
+
+      case 'URL Explorer':
+        return <UrlTable />
+
+      case 'Workers':
+        return <WorkerPanel />
+
+      case 'Analytics':
+        return (
+          <>
+            <section className="stats-grid">
+              <article className="stat-card">
+                <div className="stat-top"><span>TOTAL REQUESTS</span></div>
+                <h2>0</h2>
+                <p>All crawler requests</p>
+              </article>
+              <article className="stat-card">
+                <div className="stat-top"><span>SUCCESS RATE</span></div>
+                <h2>0%</h2>
+                <p>Successful requests</p>
+              </article>
+              <article className="stat-card">
+                <div className="stat-top"><span>AVERAGE RESPONSE</span></div>
+                <h2>-</h2>
+                <p>Average response time</p>
+              </article>
+            </section>
+            <section className="panel activity-panel">
+              <PanelHeading title="Crawl analytics" subtitle="Performance overview" />
+              <div className="empty-chart">
+                <div className="chart-symbol"><Icon name="analytics" size={28} /></div>
+                <strong>No analytics available</strong>
+                <span>Start a crawl to collect performance data.</span>
+              </div>
+            </section>
+          </>
+        )
+
+      case 'Crawl History':
+        return (
+          <section className="panel">
+            <PanelHeading title="Crawl History" subtitle="Previous crawl sessions" />
+            <div className="empty-chart">
+              <div className="chart-symbol"><Icon name="history" size={28} /></div>
+              <strong>No crawl history</strong>
+              <span>Your completed crawl sessions will appear here.</span>
+            </div>
+          </section>
+        )
+
+      case 'Settings':
+        return (
+          <section className="panel">
+            <PanelHeading title="Settings" subtitle="Application configuration" />
+            <div className="worker-row">
+              <div className="worker-info">
+                <strong>Default starting URL</strong>
+                <small>Currently using https://www.wikipedia.org</small>
+              </div>
+            </div>
+            <div className="worker-row">
+              <div className="worker-info">
+                <strong>Default worker count</strong>
+                <small>Currently using 4 workers</small>
+              </div>
+            </div>
+            <div className="worker-row">
+              <div className="worker-info">
+                <strong>Maximum pages</strong>
+                <small>Maximum allowed: 1000</small>
+              </div>
+            </div>
+          </section>
+        )
     }
   }
 
@@ -97,34 +325,31 @@ function App() {
         </div>
 
         <div className="nav-label">WORKSPACE</div>
-
         <nav className="navigation">
-          <a className="nav-item selected" href="#overview">
-            <span><Icon name="overview" /></span> Overview
-          </a>
-          <a className="nav-item" href="#crawler">
-            <span><Icon name="crawler" /></span> Crawler control
-          </a>
-          <a className="nav-item" href="#urls">
-            <span><Icon name="urls" /></span> URL explorer
-          </a>
-          <a className="nav-item" href="#workers">
-            <span><Icon name="workers" /></span> Workers
-          </a>
-          <a className="nav-item" href="#analytics">
-            <span><Icon name="analytics" /></span> Analytics
-          </a>
+          {navigation.slice(0, 5).map((item) => (
+            <button
+              key={item.label}
+              className={`nav-item ${activePage === item.label ? 'selected' : ''}`}
+              onClick={() => setActivePage(item.label)}
+            >
+              <span><Icon name={item.icon} /></span>
+              {item.label}
+            </button>
+          ))}
         </nav>
 
         <div className="nav-label second-label">SYSTEM</div>
-
         <nav className="navigation">
-          <a className="nav-item" href="#history">
-            <span><Icon name="history" /></span> Crawl history
-          </a>
-          <a className="nav-item" href="#settings">
-            <span><Icon name="settings" /></span> Settings
-          </a>
+          {navigation.slice(5).map((item) => (
+            <button
+              key={item.label}
+              className={`nav-item ${activePage === item.label ? 'selected' : ''}`}
+              onClick={() => setActivePage(item.label)}
+            >
+              <span><Icon name={item.icon} /></span>
+              {item.label}
+            </button>
+          ))}
         </nav>
 
         <div className="sidebar-bottom">
@@ -136,14 +361,13 @@ function App() {
         </div>
       </aside>
 
-      <main className="main-content" id="overview">
+      <main className="main-content">
         <header className="topbar">
           <div className="breadcrumb">
-            Workspace <span>/</span> Overview
+            Workspace <span>/</span> {activePage}
           </div>
-
           <div className="topbar-right">
-            <span className="environment">? LOCAL ENVIRONMENT</span>
+            <span className="environment">LOCAL ENVIRONMENT</span>
             <div className="avatar">LL</div>
           </div>
         </header>
@@ -151,15 +375,15 @@ function App() {
         <section className="page-heading">
           <div>
             <div className="eyebrow">NETWORK INTELLIGENCE PLATFORM</div>
-            <h1>Command Center<span>.</span></h1>
+            <h1>{activePage === 'Overview' ? 'Command Center' : activePage}<span>.</span></h1>
             <p>
-              Monitor your crawler, inspect discovered URLs and track system activity.
+              {activePage === 'Overview'
+                ? 'Monitor your crawler, inspect discovered URLs and track system activity.'
+                : `Manage and monitor ${activePage.toLowerCase()}.`}
             </p>
           </div>
-
           <button
             className="primary-button"
-            id="crawler"
             onClick={() => {
               setMessage('')
               setModalOpen(true)
@@ -171,173 +395,18 @@ function App() {
 
         {message && (
           <div className="status-banner">
-            <div className="status-icon">
-              <Icon name="network" />
-            </div>
-
+            <div className="status-icon"><Icon name="network" /></div>
             <div className="status-copy">
               <strong>Configuration received</strong>
               <span>{message}</span>
             </div>
-
-            <button
-              className="modal-close"
-              onClick={() => setMessage('')}
-              aria-label="Dismiss"
-            >
-              ×
+            <button className="modal-close" onClick={() => setMessage('')} aria-label="Dismiss">
+              X
             </button>
           </div>
         )}
 
-        <section className="status-banner">
-          <div className="status-icon">
-            <Icon name="network" />
-          </div>
-
-          <div className="status-copy">
-            <strong>Crawler is ready</strong>
-            <span>Waiting for a crawl session to begin.</span>
-          </div>
-
-          <div className="ready-label">
-            <i></i> READY
-          </div>
-        </section>
-
-        <section className="stats-grid">
-          <article className="stat-card">
-            <div className="stat-top">
-              <span>DISCOVERED URLS</span>
-              <span className="stat-icon"><Icon name="urls" /></span>
-            </div>
-            <h2>0</h2>
-            <p>Total unique URLs found</p>
-          </article>
-
-          <article className="stat-card">
-            <div className="stat-top">
-              <span>PAGES CRAWLED</span>
-              <span className="stat-icon"><Icon name="page" /></span>
-            </div>
-            <h2>0</h2>
-            <p>Successfully processed</p>
-          </article>
-
-          <article className="stat-card">
-            <div className="stat-top">
-              <span>FAILED REQUESTS</span>
-              <span className="stat-icon"><Icon name="warning" /></span>
-            </div>
-            <h2>0</h2>
-            <p>Requests that encountered errors</p>
-          </article>
-
-          <article className="stat-card">
-            <div className="stat-top">
-              <span>ACTIVE WORKERS</span>
-              <span className="stat-icon"><Icon name="workers" /></span>
-            </div>
-            <h2>4<span className="stat-unit"> / 4</span></h2>
-            <p>Configured worker threads</p>
-          </article>
-        </section>
-
-        <div className="content-grid">
-          <section className="panel" id="workers">
-            <div className="panel-heading">
-              <div>
-                <h3>Worker monitor</h3>
-                <p>Thread activity overview</p>
-              </div>
-              <span className="panel-tag">4 THREADS</span>
-            </div>
-
-            <div className="worker-list">
-              {workers.map((worker) => (
-                <div className="worker-row" key={worker.name}>
-                  <div className="worker-symbol">
-                    <Icon name="workers" />
-                  </div>
-
-                  <div className="worker-info">
-                    <strong>{worker.name}</strong>
-                    <small>{worker.task}</small>
-                  </div>
-
-                  <span className={`worker-status ${worker.color}`}>
-                    <i></i>{worker.status}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <section className="panel activity-panel" id="analytics">
-            <div className="panel-heading">
-              <div>
-                <h3>Crawl activity</h3>
-                <p>Session performance</p>
-              </div>
-              <span className="panel-tag">LIVE VIEW</span>
-            </div>
-
-            <div className="empty-chart">
-              <div className="chart-symbol">
-                <Icon name="analytics" size={28} />
-              </div>
-              <strong>No activity yet</strong>
-              <span>Start a crawl to see activity here.</span>
-            </div>
-
-            <div className="chart-footer">
-              <span>REQUESTS / MIN</span>
-              <strong>—</strong>
-            </div>
-          </section>
-        </div>
-
-        <section className="panel urls-panel" id="urls">
-          <div className="panel-heading">
-            <div>
-              <h3>Discovered URLs</h3>
-              <p>Recently discovered pages</p>
-            </div>
-            <button className="secondary-button">View all ?</button>
-          </div>
-
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>DOMAIN</th>
-                  <th>PAGE TITLE</th>
-                  <th>STATUS</th>
-                  <th>RESPONSE TIME</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {urls.map((item) => (
-                  <tr key={item.url}>
-                    <td className="domain-cell">{item.url}</td>
-                    <td>{item.title}</td>
-                    <td>
-                      <span className={`table-status ${item.status.toLowerCase()}`}>
-                        {item.status}
-                      </span>
-                    </td>
-                    <td>{item.time}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="demo-note">
-            PREVIEW DATA · NOT CONNECTED TO THE JAVA CRAWLER YET
-          </div>
-        </section>
+        {renderPage()}
 
         <footer className="footer">
           <span>LINKLENS <b>v1.0</b></span>
@@ -349,9 +418,7 @@ function App() {
         <div
           className="modal-backdrop"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setModalOpen(false)
-            }
+            if (event.target === event.currentTarget) setModalOpen(false)
           }}
         >
           <section
@@ -363,18 +430,11 @@ function App() {
             <div className="modal-heading">
               <div>
                 <div className="eyebrow">CRAWLER CONFIGURATION</div>
-                <h2 id="modal-title">
-                  Start a new crawl<span>.</span>
-                </h2>
+                <h2 id="modal-title">Start a new crawl<span>.</span></h2>
                 <p>Configure the starting point and crawler limits.</p>
               </div>
-
-              <button
-                className="modal-close"
-                onClick={() => setModalOpen(false)}
-                aria-label="Close"
-              >
-                ×
+              <button className="modal-close" onClick={() => setModalOpen(false)} aria-label="Close">
+                X
               </button>
             </div>
 
@@ -402,7 +462,6 @@ function App() {
                     required
                   />
                 </div>
-
                 <div>
                   <label htmlFor="worker-count">Worker threads</label>
                   <select
@@ -410,13 +469,9 @@ function App() {
                     value={workerCount}
                     onChange={(event) => setWorkerCount(Number(event.target.value))}
                   >
-                    <option value={1}>1 worker</option>
-                    <option value={2}>2 workers</option>
-                    <option value={3}>3 workers</option>
-                    <option value={4}>4 workers</option>
-                    <option value={5}>5 workers</option>
-                    <option value={6}>6 workers</option>
-                    <option value={8}>8 workers</option>
+                    {[1, 2, 3, 4, 5, 6, 8].map((count) => (
+                      <option key={count} value={count}>{count} workers</option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -427,16 +482,11 @@ function App() {
               </div>
 
               <div className="modal-actions">
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => setModalOpen(false)}
-                >
+                <button type="button" className="secondary-button" onClick={() => setModalOpen(false)}>
                   Cancel
                 </button>
-
                 <button type="submit" className="primary-button">
-                  Save configuration ?
+                  Save configuration
                 </button>
               </div>
             </form>
