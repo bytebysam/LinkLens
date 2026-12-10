@@ -2,8 +2,6 @@ package com.linklens;
 
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
-import org.jsoup.nodes.Element;
-import org.jsoup.select.Elements;
 
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
@@ -39,15 +37,9 @@ public class Main {
             System.out.println("LinkLens Multithreaded Crawler");
             System.out.println("Homepage: " + homepage.title());
 
-            Elements links = homepage.select("a[href]");
+            for (String url : UrlExtractor.extractWikipediaUrls(homepage)) {
 
-            for (Element link : links) {
-
-                String url = link.attr("abs:href");
-
-                if (url.matches("https://[a-z0-9-]+\\.wikipedia\\.org/?")
-                        && discoveredUrls.add(url)) {
-
+                if (discoveredUrls.add(url)) {
                     urlQueue.add(url);
                 }
 
@@ -55,7 +47,6 @@ public class Main {
                     break;
                 }
             }
-
             executor = Executors.newFixedThreadPool(WORKER_COUNT);
 
             System.out.println("\nWorkers: " + WORKER_COUNT);
@@ -91,3 +82,4 @@ public class Main {
         }
     }
 }
+
