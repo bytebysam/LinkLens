@@ -63,6 +63,9 @@ function App() {
   const [maxPages, setMaxPages] = useState('5')
   const [workerCount, setWorkerCount] = useState(4)
   const [message, setMessage] = useState('')
+  const [urlSearch, setUrlSearch] = useState('')
+  const [urlStatus, setUrlStatus] = useState('All')
+  const [urlSort, setUrlSort] = useState('domain')
 
   function handleStartCrawl(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -136,10 +139,104 @@ function App() {
     )
   }
 
-  function UrlTable() {
+  function UrlTable({ interactive = false }: { interactive?: boolean }) {
+    const visibleUrls = urls
+      .filter((item) => {
+        const search = urlSearch.toLowerCase()
+        const matchesSearch =
+          item.url.toLowerCase().includes(search) ||
+          item.title.toLowerCase().includes(search)
+
+        const matchesStatus =
+          urlStatus === 'All' || item.status === urlStatus
+
+        return !interactive || (matchesSearch && matchesStatus)
+      })
+      .sort((a, b) => {
+        if (!interactive) return 0
+
+        if (urlSort === 'title') {
+          return a.title.localeCompare(b.title)
+        }
+
+        if (urlSort === 'status') {
+          return a.status.localeCompare(b.status)
+        }
+
+        return a.url.localeCompare(b.url)
+      })
+
     return (
       <section className="panel urls-panel">
-        <PanelHeading title="Discovered URLs" subtitle="Recently discovered pages" />
+        <PanelHeading
+          title={interactive ? 'URL Explorer' : 'Discovered URLs'}
+          subtitle={interactive ? 'Search, filter and organize discovered pages' : 'Recently discovered pages'}
+        />
+
+        {interactive && (
+          <div style={{
+            display: 'flex',
+            gap: '12px',
+            flexWrap: 'wrap',
+            marginBottom: '20px'
+          }}>
+            <input
+              type="search"
+              value={urlSearch}
+              onChange={(event) => setUrlSearch(event.target.value)}
+              placeholder="Search domains or page titles..."
+              aria-label="Search URLs"
+              style={{
+                flex: '1 1 220px',
+                minWidth: '180px',
+                padding: '11px 14px',
+                borderRadius: '8px',
+                border: '1px solid #30323d',
+                background: '#101116',
+                color: '#e9eaf0',
+                font: 'inherit'
+              }}
+            />
+
+            <select
+              value={urlStatus}
+              onChange={(event) => setUrlStatus(event.target.value)}
+              aria-label="Filter by status"
+              style={{
+                padding: '11px 14px',
+                borderRadius: '8px',
+                border: '1px solid #30323d',
+                background: '#101116',
+                color: '#e9eaf0',
+                font: 'inherit'
+              }}
+            >
+              <option value="All">All statuses</option>
+              <option value="Completed">Completed</option>
+              <option value="Processing">Processing</option>
+              <option value="Queued">Queued</option>
+            </select>
+
+            <select
+              value={urlSort}
+              onChange={(event) => setUrlSort(event.target.value)}
+              aria-label="Sort URLs"
+              style={{
+                padding: '11px 14px',
+                borderRadius: '8px',
+                border: '1px solid #30323d',
+                background: '#101116',
+                color: '#e9eaf0',
+                font: 'inherit'
+              }}
+            >
+              <option value="domain">Sort by domain</option>
+              <option value="title">Sort by title</option>
+              <option value="status">Sort by status</option>
+            </select>
+          </div>
+        )}
+
         <div className="table-wrap">
           <table>
             <thead>
@@ -151,28 +248,36 @@ function App() {
               </tr>
             </thead>
             <tbody>
-              {urls.map((item) => (
-                <tr key={item.url}>
-                  <td className="domain-cell">{item.url}</td>
-                  <td>{item.title}</td>
-                  <td>
-                    <span className={`table-status ${item.status.toLowerCase()}`}>
-                      {item.status}
-                    </span>
+              {visibleUrls.length > 0 ? (
+                visibleUrls.map((item) => (
+                  <tr key={item.url}>
+                    <td className="domain-cell">{item.url}</td>
+                    <td>{item.title}</td>
+                    <td>
+                      <span className={`table-status ${item.status.toLowerCase()}`}>
+                        {item.status}
+                      </span>
+                    </td>
+                    <td>{item.time}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={4} style={{ textAlign: 'center', padding: '28px' }}>
+                    No URLs match your search.
                   </td>
-                  <td>{item.time}</td>
                 </tr>
-              ))}
+              )}
             </tbody>
           </table>
         </div>
+
         <div className="demo-note">
           PREVIEW DATA - NOT CONNECTED TO THE JAVA CRAWLER YET
         </div>
       </section>
     )
   }
-
   function renderPage() {
     switch (activePage) {
       case 'Overview':
@@ -238,7 +343,7 @@ function App() {
         )
 
       case 'URL Explorer':
-        return <UrlTable />
+        return <UrlTable interactive />
 
       case 'Workers':
         return <WorkerPanel />
@@ -498,3 +603,4 @@ function App() {
 }
 
 export default App
+
