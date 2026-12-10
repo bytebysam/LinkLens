@@ -12,10 +12,38 @@ type Page =
   | 'Settings'
 
 const workers = [
-  { name: 'Worker 01', status: 'Idle', color: 'idle', task: 'Waiting for URLs' },
-  { name: 'Worker 02', status: 'Active', color: 'active', task: 'Processing en.wikipedia.org' },
-  { name: 'Worker 03', status: 'Active', color: 'active', task: 'Processing ja.wikipedia.org' },
-  { name: 'Worker 04', status: 'Idle', color: 'idle', task: 'Waiting for URLs' },
+  {
+    name: 'Worker 01',
+    status: 'Idle',
+    color: 'idle',
+    task: 'Waiting for URLs',
+    completed: 12,
+    uptime: '00:04:32',
+  },
+  {
+    name: 'Worker 02',
+    status: 'Active',
+    color: 'active',
+    task: 'Processing en.wikipedia.org',
+    completed: 28,
+    uptime: '00:04:32',
+  },
+  {
+    name: 'Worker 03',
+    status: 'Active',
+    color: 'active',
+    task: 'Processing ja.wikipedia.org',
+    completed: 19,
+    uptime: '00:04:32',
+  },
+  {
+    name: 'Worker 04',
+    status: 'Idle',
+    color: 'idle',
+    task: 'Waiting for URLs',
+    completed: 9,
+    uptime: '00:04:32',
+  },
 ]
 
 const urls = [
@@ -117,29 +145,64 @@ function App() {
   }
 
   function WorkerPanel() {
+    const activeWorkers = workers.filter(
+      (worker) => worker.status === 'Active'
+    ).length
+
+    const completedTasks = workers.reduce(
+      (total, worker) => total + worker.completed,
+      0
+    )
+
     return (
       <section className="panel">
-        <PanelHeading title="Worker monitor" subtitle="Thread activity overview" />
+        <PanelHeading
+          title="Worker monitor"
+          subtitle="Thread activity and task performance"
+        />
+
+        <div className="stats-grid" style={{ marginBottom: '20px' }}>
+          <article className="stat-card">
+            <div className="stat-top"><span>ACTIVE WORKERS</span></div>
+            <h2>{activeWorkers} / {workers.length}</h2>
+            <p>Currently processing URLs</p>
+          </article>
+
+          <article className="stat-card">
+            <div className="stat-top"><span>COMPLETED TASKS</span></div>
+            <h2>{completedTasks}</h2>
+            <p>Total tasks in preview data</p>
+          </article>
+        </div>
+
         <div className="worker-list">
           {workers.map((worker) => (
             <div className="worker-row" key={worker.name}>
               <div className="worker-symbol">
                 <Icon name="workers" />
               </div>
+
               <div className="worker-info">
                 <strong>{worker.name}</strong>
                 <small>{worker.task}</small>
+                <small>
+                  {worker.completed} tasks completed · Uptime: {worker.uptime}
+                </small>
               </div>
+
               <span className={`worker-status ${worker.color}`}>
                 <i></i>{worker.status}
               </span>
             </div>
           ))}
         </div>
+
+        <div className="demo-note">
+          SAMPLE WORKER METRICS - NOT CONNECTED TO THE JAVA CRAWLER YET
+        </div>
       </section>
     )
   }
-
   function UrlTable({ interactive = false }: { interactive?: boolean }) {
     const visibleUrls = urls
       .filter((item) => {
@@ -675,5 +738,6 @@ function App() {
 }
 
 export default App
+
 
 
