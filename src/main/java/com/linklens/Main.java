@@ -5,12 +5,28 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Set;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 public class Main {
 
-    public static void main(String[] args) throws InterruptedException {
+    private static final String STOP = "STOP";
+
+    private static final int WORKER_COUNT = 4;
+    private static final int MAX_PAGES = 5;
+
+    public static void main(String[] args) {
+
+        BlockingQueue<String> urlQueue = new LinkedBlockingQueue<>();
+
+        Set<String> discoveredUrls = ConcurrentHashMap.newKeySet();
+
+        ExecutorService executor = null;
 
         try {
             String startUrl = "https://www.wikipedia.org";
@@ -24,50 +40,54 @@ public class Main {
             System.out.println("Homepage: " + homepage.title());
 
             Elements links = homepage.select("a[href]");
-            List<String> urls = new ArrayList<>();
 
             for (Element link : links) {
+
                 String url = link.attr("abs:href");
 
                 if (url.matches("https://[a-z0-9-]+\\.wikipedia\\.org/?")
-                        && !urls.contains(url)) {
-                    urls.add(url);
+                        && discoveredUrls.add(url)) {
+
+                    urlQueue.add(url);
                 }
 
-                if (urls.size() == 2) {
+                if (urlQueue.size() >= MAX_PAGES) {
                     break;
                 }
             }
 
-            List<String> worker1Urls = new ArrayList<>();
-            List<String> worker2Urls = new ArrayList<>();
+            executor = Executors.newFixedThreadPool(WORKER_COUNT);
 
-            for (int i = 0; i < urls.size(); i++) {
-                if (i % 2 == 0) {
-                    worker1Urls.add(urls.get(i));
-                } else {
-                    worker2Urls.add(urls.get(i));
-                }
+            System.out.println("\nWorkers: " + WORKER_COUNT);
+            System.out.println("Maximum pages: " + MAX_PAGES);
+            System.out.println("\nStarting crawler...");
+
+            for (int i = 0; i < WORKER_COUNT; i++) {
+                executor.submit(new PageWorker(urlQueue));
             }
 
-            Thread worker1 = new Thread(
-                    new PageWorker(worker1Urls), "Worker-1");
+            for (int i = 0; i < WORKER_COUNT; i++) {
+                urlQueue.put(STOP);
+            }
 
-            Thread worker2 = new Thread(
-                    new PageWorker(worker2Urls), "Worker-2");
+            executor.shutdown();
 
-            System.out.println("\nStarting workers...");
+            if (!executor.awaitTermination(30, TimeUnit.SECONDS)) {
+                executor.shutdownNow();
+                System.out.println("Some workers did not finish in time.");
+            }
 
-            worker1.start();
-            worker2.start();
-
-            worker1.join();
-            worker2.join();
-
-            System.out.println("\nAll workers completed!");
+            System.out.println("\nCrawling completed!");
+            System.out.println("Unique URLs discovered: "
+                    + discoveredUrls.size());
 
         } catch (Exception e) {
+
             System.out.println("Crawler error: " + e.getMessage());
+
+            if (executor != null) {
+                executor.shutdownNow();
+            }
         }
     }
 }

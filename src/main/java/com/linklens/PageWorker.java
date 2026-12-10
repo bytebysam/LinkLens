@@ -3,40 +3,49 @@ package com.linklens;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 
-import java.util.List;
+import java.util.concurrent.BlockingQueue;
 
 public class PageWorker implements Runnable {
 
-    private final List<String> urls;
+    private final BlockingQueue<String> urlQueue;
+    private static final String STOP = "STOP";
 
-    public PageWorker(List<String> urls) {
-        this.urls = urls;
+    public PageWorker(BlockingQueue<String> urlQueue) {
+        this.urlQueue = urlQueue;
     }
 
     @Override
     public void run() {
 
-        for (String url : urls) {
+        try {
+            while (true) {
 
-            try {
-                Document page = Jsoup.connect(url)
-                        .userAgent("LinkLens/1.0")
-                        .timeout(10000)
-                        .get();
+                String url = urlQueue.take();
 
-                System.out.println("\nWorker: " +
-                        Thread.currentThread().getName());
+                if (url.equals(STOP)) {
+                    break;
+                }
 
-                System.out.println("URL: " + url);
-                System.out.println("Title: " + page.title());
+                try {
+                    Document page = Jsoup.connect(url)
+                            .userAgent("LinkLens/1.0")
+                            .timeout(10000)
+                            .get();
 
-            } catch (Exception e) {
-                System.out.println("\nWorker: " +
-                        Thread.currentThread().getName());
+                    System.out.println("\nWorker: "
+                            + Thread.currentThread().getName());
 
-                System.out.println("Failed: " + url);
-                System.out.println("Reason: " + e.getMessage());
+                    System.out.println("URL: " + url);
+                    System.out.println("Title: " + page.title());
+
+                } catch (Exception e) {
+                    System.out.println("\nFailed: " + url);
+                    System.out.println("Reason: " + e.getMessage());
+                }
             }
+
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 }
