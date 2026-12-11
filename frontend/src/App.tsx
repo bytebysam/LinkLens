@@ -186,7 +186,7 @@ function App() {
                 <strong>{worker.name}</strong>
                 <small>{worker.task}</small>
                 <small>
-                  {worker.completed} tasks completed Â· Uptime: {worker.uptime}
+                  {worker.completed} tasks completed Ã‚Â· Uptime: {worker.uptime}
                 </small>
               </div>
 
@@ -483,36 +483,200 @@ function App() {
       case 'Workers':
         return <WorkerPanel />
 
-      case 'Analytics':
+      case 'Analytics': {
+        const requestData = [
+          { time: '09:00', requests: 18 },
+          { time: '10:00', requests: 32 },
+          { time: '11:00', requests: 24 },
+          { time: '12:00', requests: 45 },
+          { time: '13:00', requests: 38 },
+          { time: '14:00', requests: 56 },
+          { time: '15:00', requests: 49 },
+        ]
+
+        const maxRequests = 60
+        const chartPoints = requestData
+          .map((item, index) => {
+            const x = 40 + index * 83
+            const y = 180 - (item.requests / maxRequests) * 145
+            return `${x},${y}`
+          })
+          .join(' ')
+
+        const statusData = [
+          { label: 'Successful', count: 121, color: '#70c9a0' },
+          { label: 'Failed', count: 7, color: '#e5a36b' },
+          { label: 'Pending', count: 12, color: '#6489ed' },
+        ]
+
         return (
           <>
             <section className="stats-grid">
               <article className="stat-card">
                 <div className="stat-top"><span>TOTAL REQUESTS</span></div>
-                <h2>0</h2>
-                <p>All crawler requests</p>
+                <h2>140</h2>
+                <p>Requests in preview data</p>
               </article>
+
               <article className="stat-card">
                 <div className="stat-top"><span>SUCCESS RATE</span></div>
-                <h2>0%</h2>
+                <h2>94.5%</h2>
                 <p>Successful requests</p>
               </article>
+
               <article className="stat-card">
-                <div className="stat-top"><span>AVERAGE RESPONSE</span></div>
-                <h2>-</h2>
-                <p>Average response time</p>
+                <div className="stat-top"><span>AVG RESPONSE TIME</span></div>
+                <h2>1.24s</h2>
+                <p>Average response duration</p>
+              </article>
+
+              <article className="stat-card">
+                <div className="stat-top"><span>FAILED REQUESTS</span></div>
+                <h2>7</h2>
+                <p>Requests with errors</p>
               </article>
             </section>
-            <section className="panel activity-panel">
-              <PanelHeading title="Crawl analytics" subtitle="Performance overview" />
-              <div className="empty-chart">
-                <div className="chart-symbol"><Icon name="analytics" size={28} /></div>
-                <strong>No analytics available</strong>
-                <span>Start a crawl to collect performance data.</span>
-              </div>
-            </section>
+
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'minmax(0, 1.7fr) minmax(260px, 1fr)',
+              gap: '20px',
+              alignItems: 'stretch'
+            }}>
+              <section className="panel activity-panel">
+                <PanelHeading
+                  title="Request activity"
+                  subtitle="Requests processed over time"
+                />
+
+                <div style={{ width: '100%', overflow: 'hidden' }}>
+                  <svg
+                    viewBox="0 0 560 230"
+                    role="img"
+                    aria-label="Sample line chart showing requests increasing and decreasing from 9 AM to 3 PM"
+                    style={{ width: '100%', display: 'block' }}
+                  >
+                    {[35, 85, 135, 185].map((y) => (
+                      <line
+                        key={y}
+                        x1="40"
+                        y1={y}
+                        x2="540"
+                        y2={y}
+                        stroke="#30323d"
+                        strokeDasharray="4 5"
+                      />
+                    ))}
+
+                    <polyline
+                      points={chartPoints}
+                      fill="none"
+                      stroke="#6489ed"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+
+                    {requestData.map((item, index) => {
+                      const x = 40 + index * 83
+                      const y = 180 - (item.requests / maxRequests) * 145
+
+                      return (
+                        <circle
+                          key={item.time}
+                          cx={x}
+                          cy={y}
+                          r="5"
+                          fill="#6489ed"
+                          stroke="#12141b"
+                          strokeWidth="2"
+                        />
+                      )
+                    })}
+
+                    {requestData.map((item, index) => (
+                      <text
+                        key={item.time}
+                        x={40 + index * 83}
+                        y="215"
+                        fill="#858998"
+                        fontSize="11"
+                        textAnchor="middle"
+                      >
+                        {item.time}
+                      </text>
+                    ))}
+                  </svg>
+                </div>
+
+                <div className="chart-footer">
+                  <span>REQUESTS / HOUR</span>
+                  <strong>262</strong>
+                </div>
+              </section>
+
+              <section className="panel">
+                <PanelHeading
+                  title="Request status"
+                  subtitle="Distribution by result"
+                />
+
+                <div style={{
+                  display: 'flex',
+                  height: '12px',
+                  overflow: 'hidden',
+                  borderRadius: '10px',
+                  background: '#30323d',
+                  margin: '28px 0'
+                }}>
+                  {statusData.map((item) => (
+                    <div
+                      key={item.label}
+                      style={{
+                        width: `${(item.count / 140) * 100}%`,
+                        background: item.color
+                      }}
+                    />
+                  ))}
+                </div>
+
+                {statusData.map((item) => (
+                  <div
+                    key={item.label}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: '20px',
+                      gap: '12px'
+                    }}
+                  >
+                    <span style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '9px',
+                      color: '#aeb1bd'
+                    }}>
+                      <i style={{
+                        width: '9px',
+                        height: '9px',
+                        borderRadius: '50%',
+                        background: item.color
+                      }} />
+                      {item.label}
+                    </span>
+                    <strong>{item.count}</strong>
+                  </div>
+                ))}
+              </section>
+            </div>
+
+            <div className="demo-note">
+              SAMPLE ANALYTICS DATA - NOT CONNECTED TO THE JAVA CRAWLER YET
+            </div>
           </>
         )
+      }
 
       case 'Crawl History': {
         const crawlHistory = [
