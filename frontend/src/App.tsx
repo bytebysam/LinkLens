@@ -186,7 +186,7 @@ function App() {
                 <strong>{worker.name}</strong>
                 <small>{worker.task}</small>
                 <small>
-                  {worker.completed} tasks completed · Uptime: {worker.uptime}
+                  {worker.completed} tasks completed Â· Uptime: {worker.uptime}
                 </small>
               </div>
 
@@ -514,17 +514,117 @@ function App() {
           </>
         )
 
-      case 'Crawl History':
+      case 'Crawl History': {
+        const crawlHistory = [
+          {
+            id: 'CR-001',
+            url: 'wikipedia.org',
+            date: 'Dec 11, 2026',
+            pages: 48,
+            duration: '00:02:14',
+            status: 'Completed',
+          },
+          {
+            id: 'CR-002',
+            url: 'github.com',
+            date: 'Dec 10, 2026',
+            pages: 32,
+            duration: '00:01:42',
+            status: 'Completed',
+          },
+          {
+            id: 'CR-003',
+            url: 'developer.mozilla.org',
+            date: 'Dec 09, 2026',
+            pages: 17,
+            duration: '00:00:58',
+            status: 'Failed',
+          },
+          {
+            id: 'CR-004',
+            url: 'example.com',
+            date: 'Dec 08, 2026',
+            pages: 10,
+            duration: '00:00:31',
+            status: 'Completed',
+          },
+        ]
+
         return (
           <section className="panel">
-            <PanelHeading title="Crawl History" subtitle="Previous crawl sessions" />
-            <div className="empty-chart">
-              <div className="chart-symbol"><Icon name="history" size={28} /></div>
-              <strong>No crawl history</strong>
-              <span>Your completed crawl sessions will appear here.</span>
+            <PanelHeading
+              title="Crawl History"
+              subtitle="Review previous crawler sessions"
+            />
+
+            <div className="stats-grid" style={{
+              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+              marginBottom: '22px'
+            }}>
+              <article className="stat-card">
+                <div className="stat-top"><span>TOTAL SESSIONS</span></div>
+                <h2>{crawlHistory.length}</h2>
+                <p>Recorded sessions</p>
+              </article>
+
+              <article className="stat-card">
+                <div className="stat-top"><span>COMPLETED</span></div>
+                <h2>{crawlHistory.filter((item) => item.status === 'Completed').length}</h2>
+                <p>Successful sessions</p>
+              </article>
+
+              <article className="stat-card">
+                <div className="stat-top"><span>PAGES CRAWLED</span></div>
+                <h2>{crawlHistory.reduce((total, item) => total + item.pages, 0)}</h2>
+                <p>Total in preview data</p>
+              </article>
+            </div>
+
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>SESSION</th>
+                    <th>STARTING URL</th>
+                    <th>DATE</th>
+                    <th>PAGES</th>
+                    <th>DURATION</th>
+                    <th>STATUS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {crawlHistory.map((item) => (
+                    <tr key={item.id}>
+                      <td>{item.id}</td>
+                      <td className="domain-cell">{item.url}</td>
+                      <td>{item.date}</td>
+                      <td>{item.pages}</td>
+                      <td>{item.duration}</td>
+                      <td>
+                        <span
+                          className="table-status"
+                          style={{
+                            color: item.status === 'Completed' ? '#70c9a0' : '#e5a36b',
+                            background: item.status === 'Completed'
+                              ? 'rgba(112, 201, 160, 0.10)'
+                              : 'rgba(229, 163, 107, 0.10)',
+                          }}
+                        >
+                          {item.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="demo-note">
+              SAMPLE HISTORY DATA - NOT CONNECTED TO THE JAVA CRAWLER YET
             </div>
           </section>
         )
+      }
 
       case 'Settings':
         return (
