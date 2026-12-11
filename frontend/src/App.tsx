@@ -87,15 +87,56 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
 function App() {
   const [activePage, setActivePage] = useState<Page>('Overview')
   const [modalOpen, setModalOpen] = useState(false)
-  const [startUrl, setStartUrl] = useState('https://www.wikipedia.org')
-  const [maxPages, setMaxPages] = useState('5')
-  const [workerCount, setWorkerCount] = useState(4)
+  const [startUrl, setStartUrl] = useState(() => localStorage.getItem('linklens.startUrl') || 'https://www.wikipedia.org')
+  const [maxPages, setMaxPages] = useState(() => localStorage.getItem('linklens.maxPages') || '5')
+  const [workerCount, setWorkerCount] = useState(() => Number(localStorage.getItem('linklens.workerCount')) || 4)
   const [message, setMessage] = useState('')
   const [urlSearch, setUrlSearch] = useState('')
   const [urlStatus, setUrlStatus] = useState('All')
   const [urlSort, setUrlSort] = useState('domain')
   const [selectedUrl, setSelectedUrl] = useState<(typeof urls)[number] | null>(null)
+  const [settingsMessage, setSettingsMessage] = useState('')
 
+  function handleSaveSettings() {
+    const pageLimit = Number(maxPages)
+
+    try {
+      const parsedUrl = new URL(startUrl)
+
+      if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
+        setSettingsMessage('Please enter a valid HTTP or HTTPS URL.')
+        return
+      }
+
+      if (!Number.isInteger(pageLimit) || pageLimit < 1 || pageLimit > 1000) {
+        setSettingsMessage('Maximum pages must be between 1 and 1000.')
+        return
+      }
+
+      localStorage.setItem('linklens.startUrl', startUrl)
+      localStorage.setItem('linklens.maxPages', String(pageLimit))
+      localStorage.setItem('linklens.workerCount', String(workerCount))
+
+      setMaxPages(String(pageLimit))
+      setSettingsMessage('Settings saved successfully.')
+    } catch {
+      setSettingsMessage('Please enter a valid starting URL.')
+    }
+  }
+
+  function handleResetSettings() {
+    const defaultUrl = 'https://www.wikipedia.org'
+
+    setStartUrl(defaultUrl)
+    setMaxPages('5')
+    setWorkerCount(4)
+
+    localStorage.removeItem('linklens.startUrl')
+    localStorage.removeItem('linklens.maxPages')
+    localStorage.removeItem('linklens.workerCount')
+
+    setSettingsMessage('Settings restored to defaults.')
+  }
   function handleStartCrawl(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
@@ -186,7 +227,7 @@ function App() {
                 <strong>{worker.name}</strong>
                 <small>{worker.task}</small>
                 <small>
-                  {worker.completed} tasks completed Ã‚Â· Uptime: {worker.uptime}
+                  {worker.completed} tasks completed Ãƒâ€šÃ‚Â· Uptime: {worker.uptime}
                 </small>
               </div>
 
@@ -793,24 +834,103 @@ function App() {
       case 'Settings':
         return (
           <section className="panel">
-            <PanelHeading title="Settings" subtitle="Application configuration" />
-            <div className="worker-row">
-              <div className="worker-info">
-                <strong>Default starting URL</strong>
-                <small>Currently using https://www.wikipedia.org</small>
+            <PanelHeading
+              title="Application Settings"
+              subtitle="Configure your default crawler behaviour"
+            />
+
+            <div style={{ display: 'grid', gap: '20px', maxWidth: '620px' }}>
+              <div>
+                <label htmlFor="settings-url">Default starting URL</label>
+                <input
+                  id="settings-url"
+                  type="url"
+                  value={startUrl}
+                  onChange={(event) => setStartUrl(event.target.value)}
+                  placeholder="https://example.com"
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    marginTop: '9px',
+                    padding: '12px 14px',
+                    borderRadius: '8px',
+                    border: '1px solid #30323d',
+                    background: '#101116',
+                    color: '#e9eaf0',
+                    font: 'inherit'
+                  }}
+                />
               </div>
+
+              <div>
+                <label htmlFor="settings-workers">Default worker count</label>
+                <select
+                  id="settings-workers"
+                  value={workerCount}
+                  onChange={(event) => setWorkerCount(Number(event.target.value))}
+                  style={{
+                    display: 'block',
+                    width: '100%',
+                    marginTop: '9px',
+                    padding: '12px 14px',
+                    borderRadius: '8px',
+                    border: '1px solid #30323d',
+                    background: '#101116',
+                    color: '#e9eaf0',
+                    font: 'inherit'
+                  }}
+                >
+                  {[1, 2, 3, 4, 5, 6, 8].map((count) => (
+                    <option key={count} value={count}>{count} workers</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="settings-pages">Maximum pages per crawl</label>
+                <input
+                  id="settings-pages"
+                  type="number"
+                  min="1"
+                  max="1000"
+                  value={maxPages}
+                  onChange={(event) => setMaxPages(event.target.value)}
+                  style={{
+                    display: 'block',
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    marginTop: '9px',
+                    padding: '12px 14px',
+                    borderRadius: '8px',
+                    border: '1px solid #30323d',
+                    background: '#101116',
+                    color: '#e9eaf0',
+                    font: 'inherit'
+                  }}
+                />
+                <small style={{ display: 'block', marginTop: '7px', color: '#858998' }}>
+                  Choose a value between 1 and 1000.
+                </small>
+              </div>
+
+              <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+                <button className="primary-button" onClick={handleSaveSettings}>
+                  Save settings
+                </button>
+                <button className="secondary-button" onClick={handleResetSettings}>
+                  Reset to defaults
+                </button>
+              </div>
+
+              {settingsMessage && (
+                <p role="status" style={{ color: '#70c9a0' }}>
+                  {settingsMessage}
+                </p>
+              )}
             </div>
-            <div className="worker-row">
-              <div className="worker-info">
-                <strong>Default worker count</strong>
-                <small>Currently using 4 workers</small>
-              </div>
-            </div>
-            <div className="worker-row">
-              <div className="worker-info">
-                <strong>Maximum pages</strong>
-                <small>Maximum allowed: 1000</small>
-              </div>
+
+            <div className="demo-note">
+              SETTINGS ARE SAVED IN THIS BROWSER - JAVA CRAWLER CONNECTION NOT CONFIGURED
             </div>
           </section>
         )
