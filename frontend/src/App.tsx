@@ -1,5 +1,5 @@
 
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import './App.css'
 
 type Page =
@@ -96,6 +96,26 @@ function App() {
   const [urlSort, setUrlSort] = useState('domain')
   const [selectedUrl, setSelectedUrl] = useState<(typeof urls)[number] | null>(null)
   const [settingsMessage, setSettingsMessage] = useState('')
+  const [crawlStatus, setCrawlStatus] = useState<'Idle' | 'Running' | 'Paused' | 'Completed' | 'Stopped'>('Idle')
+  const [crawlProgress, setCrawlProgress] = useState(0)
+  const [crawlElapsed, setCrawlElapsed] = useState(0)
+
+  useEffect(() => {
+    if (crawlStatus !== 'Running') return
+
+    const timer = window.setInterval(() => {
+      setCrawlProgress((current) => Math.min(current + 5, 100))
+      setCrawlElapsed((current) => current + 1)
+    }, 700)
+
+    return () => window.clearInterval(timer)
+  }, [crawlStatus])
+
+  useEffect(() => {
+    if (crawlProgress >= 100 && crawlStatus === 'Running') {
+      setCrawlStatus('Completed')
+    }
+  }, [crawlProgress, crawlStatus])
 
   function handleSaveSettings() {
     const pageLimit = Number(maxPages)
@@ -136,6 +156,36 @@ function App() {
     localStorage.removeItem('linklens.workerCount')
 
     setSettingsMessage('Settings restored to defaults.')
+  }
+  function handleStartSimulation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    const pageLimit = Number(maxPages)
+
+    if (!Number.isInteger(pageLimit) || pageLimit < 1 || pageLimit > 1000) {
+      setMessage('Maximum pages must be between 1 and 1000.')
+      return
+    }
+
+    try {
+      const parsedUrl = new URL(startUrl)
+
+      if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
+        setMessage('Please enter a valid HTTP or HTTPS URL.')
+        return
+      }
+
+      setMessage('')
+      setCrawlProgress(0)
+      setCrawlElapsed(0)
+      setCrawlStatus('Running')
+    } catch {
+      setMessage('Please enter a valid starting URL.')
+    }
+  }
+
+  function handleStopSimulation() {
+    setCrawlStatus('Stopped')
   }
   function handleStartCrawl(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -227,7 +277,7 @@ function App() {
                 <strong>{worker.name}</strong>
                 <small>{worker.task}</small>
                 <small>
-                  {worker.completed} tasks completed Ãƒâ€šÃ‚Â· Uptime: {worker.uptime}
+                  {worker.completed} tasks completed ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· Uptime: {worker.uptime}
                 </small>
               </div>
 
@@ -509,12 +559,147 @@ function App() {
       case 'Crawler Control':
         return (
           <section className="panel">
-            <PanelHeading title="Crawler Control" subtitle="Configure and manage crawl sessions" />
-            <p>Set your starting URL, page limit and worker count.</p>
-            <button className="primary-button" onClick={() => setModalOpen(true)}>
-              New crawl
-            </button>
-            <p className="demo-note">The Java crawler API is not connected yet.</p>
+            <PanelHeading
+              title="Crawler Control"
+              subtitle="Configure and manage a crawl session"
+            />
+
+            <form onSubmit={handleStartSimulation}>
+              <div style={{ display: 'grid', gap: '18px', maxWidth: '620px' }}>
+                <div>
+                  <label htmlFor="control-url" style={{ display: 'block', marginBottom: '8px' }}>Starting URL</label>
+                  <input
+                    id="control-url"
+                    type="url"
+                    value={startUrl}
+                    onChange={(event) => setStartUrl(event.target.value)}
+                    placeholder="https://example.com"
+                    required
+                    disabled={crawlStatus === 'Running' || crawlStatus === 'Paused'}
+                  />
+                </div>
+
+                <div className="form-row" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '16px' }}>
+                  <div>
+                    <label htmlFor="control-pages" style={{ display: 'block', marginBottom: '8px' }}>Maximum pages</label>
+                    <input
+                      id="control-pages"
+                      type="number"
+                      min="1"
+                      max="1000"
+                      value={maxPages}
+                      onChange={(event) => setMaxPages(event.target.value)}
+                      required
+                      disabled={crawlStatus === 'Running' || crawlStatus === 'Paused'}
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="control-workers" style={{ display: 'block', marginBottom: '8px' }}>Worker threads</label>
+                    <select
+                      id="control-workers"
+                      value={workerCount}
+                      onChange={(event) => setWorkerCount(Number(event.target.value))}
+                      disabled={crawlStatus === 'Running' || crawlStatus === 'Paused'}
+                    >
+                      {[1, 2, 3, 4, 5, 6, 8].map((count) => (
+                        <option key={count} value={count}>{count} workers</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div style={{
+                  padding: '20px',
+                  border: '1px solid #30323d',
+                  borderRadius: '10px',
+                  background: '#101116'
+                }}>
+                  <div style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '12px',
+                    flexWrap: 'wrap'
+                  }}>
+                    <strong>Session status</strong>
+                    <span className={`worker-status ${
+                      crawlStatus === 'Running' ? 'active' : 'idle'
+                    }`}>
+                      <i></i>{crawlStatus}
+                    </span>
+                  </div>
+
+                  <div style={{
+                    height: '10px',
+                    background: '#30323d',
+                    borderRadius: '10px',
+                    overflow: 'hidden',
+                    margin: '22px 0 10px'
+                  }}>
+                    <div style={{
+                      width: `${crawlProgress}%`,
+                      height: '100%',
+                      background: '#6489ed',
+                      borderRadius: '10px',
+                      transition: 'width 0.4s ease'
+                    }} />
+                  </div>
+
+                  <div style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    color: '#858998',
+                    fontSize: '13px'
+                  }}>
+                    <span>{crawlProgress}% complete</span>
+                    <span>Elapsed: {crawlElapsed}s</span>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+                  {(crawlStatus === 'Idle' || crawlStatus === 'Completed' || crawlStatus === 'Stopped') && (
+                    <button type="submit" className="primary-button">
+                      Start crawl
+                    </button>
+                  )}
+
+                  {crawlStatus === 'Running' && (
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={() => setCrawlStatus('Paused')}
+                    >
+                      Pause
+                    </button>
+                  )}
+
+                  {crawlStatus === 'Paused' && (
+                    <button
+                      type="button"
+                      className="primary-button"
+                      onClick={() => setCrawlStatus('Running')}
+                    >
+                      Resume
+                    </button>
+                  )}
+
+                  {(crawlStatus === 'Running' || crawlStatus === 'Paused') && (
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={handleStopSimulation}
+                    >
+                      Stop
+                    </button>
+                  )}
+                </div>
+              </div>
+            </form>
+
+            <div className="demo-note">
+              FRONTEND SIMULATION ONLY - NOT CONNECTED TO THE JAVA CRAWLER
+            </div>
           </section>
         )
 
@@ -1073,7 +1258,7 @@ function App() {
                 required
               />
 
-              <div className="form-row">
+              <div className="form-row" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '16px' }}>
                 <div>
                   <label htmlFor="max-pages">Maximum pages</label>
                   <input
