@@ -3,49 +3,59 @@ package com.linklens;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 
-import java.util.concurrent.BlockingQueue;
-
 public class PageWorker implements Runnable {
 
-    private final BlockingQueue<String> urlQueue;
-    private static final String STOP = "STOP";
+    private final CrawlState crawlState;
 
-    public PageWorker(BlockingQueue<String> urlQueue) {
-        this.urlQueue = urlQueue;
+    public PageWorker(CrawlState crawlState) {
+        this.crawlState = crawlState;
     }
 
     @Override
     public void run() {
 
-        try {
-            while (true) {
+        while (!Thread.currentThread().isInterrupted()) {
 
-                String url = urlQueue.take();
+            String url;
 
-                if (url.equals(STOP)) {
+            try {
+                url = crawlState.takeNextUrl();
+
+                if (url == null) {
                     break;
                 }
 
-                try {
-                    Document page = Jsoup.connect(url)
-                            .userAgent("LinkLens/1.0")
-                            .timeout(10000)
-                            .get();
-
-                    System.out.println("\nWorker: "
-                            + Thread.currentThread().getName());
-
-                    System.out.println("URL: " + url);
-                    System.out.println("Title: " + page.title());
-
-                } catch (Exception e) {
-                    System.out.println("\nFailed: " + url);
-                    System.out.println("Reason: " + e.getMessage());
-                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
             }
 
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+            try {
+                Document page = Jsoup.connect(url)
+                        .userAgent("LinkLens/1.0")
+                        .timeout(10000)
+                        .get();
+
+                System.out.println("\nWorker: "
+                        + Thread.currentThread().getName());
+
+                System.out.println("URL: " + url);
+                System.out.println("Title: " + page.title());
+
+                for (String discoveredUrl :
+                        UrlExtractor.extractWikipediaUrls(page)) {
+
+                    crawlState.scheduleUrl(discoveredUrl);
+                }
+
+            } catch (Exception e) {
+
+                System.out.println("\nFailed: " + url);
+                System.out.println("Reason: " + e.getMessage());
+
+            } finally {
+                crawlState.pageFinished();
+            }
         }
     }
 }
