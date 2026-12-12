@@ -1,85 +1,62 @@
 package com.linklens;
 
-import org.jsoup.Jsoup;
-import org.jsoup.nodes.Document;
-
-import java.util.Set;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 public class Main {
 
-    private static final String STOP = "STOP";
-
     private static final int WORKER_COUNT = 4;
-    private static final int MAX_PAGES = 5;
+    private static final int MAX_PAGES = 20;
 
     public static void main(String[] args) {
 
-        BlockingQueue<String> urlQueue = new LinkedBlockingQueue<>();
+        String startUrl = "https://www.wikipedia.org";
 
-        Set<String> discoveredUrls = ConcurrentHashMap.newKeySet();
+        CrawlState crawlState = new CrawlState(MAX_PAGES);
 
-        ExecutorService executor = null;
+        ExecutorService executor =
+                Executors.newFixedThreadPool(WORKER_COUNT);
 
         try {
-            String startUrl = "https://www.wikipedia.org";
+            System.out.println("================================");
+            System.out.println("   LINKLENS MULTITHREADED CRAWLER");
+            System.out.println("================================");
 
-            Document homepage = Jsoup.connect(startUrl)
-                    .userAgent("LinkLens/1.0")
-                    .timeout(10000)
-                    .get();
-
-            System.out.println("LinkLens Multithreaded Crawler");
-            System.out.println("Homepage: " + homepage.title());
-
-            for (String url : UrlExtractor.extractWikipediaUrls(homepage)) {
-
-                if (discoveredUrls.add(url)) {
-                    urlQueue.add(url);
-                }
-
-                if (urlQueue.size() >= MAX_PAGES) {
-                    break;
-                }
-            }
-            executor = Executors.newFixedThreadPool(WORKER_COUNT);
-
-            System.out.println("\nWorkers: " + WORKER_COUNT);
+            System.out.println("Starting URL: " + startUrl);
+            System.out.println("Worker threads: " + WORKER_COUNT);
             System.out.println("Maximum pages: " + MAX_PAGES);
-            System.out.println("\nStarting crawler...");
+
+            crawlState.scheduleUrl(startUrl);
+
+            System.out.println("\nStarting workers...\n");
 
             for (int i = 0; i < WORKER_COUNT; i++) {
-                executor.submit(new PageWorker(urlQueue));
-            }
-
-            for (int i = 0; i < WORKER_COUNT; i++) {
-                urlQueue.put(STOP);
+                executor.submit(new PageWorker(crawlState));
             }
 
             executor.shutdown();
 
-            if (!executor.awaitTermination(30, TimeUnit.SECONDS)) {
+            if (!executor.awaitTermination(2, TimeUnit.MINUTES)) {
+                System.out.println("Crawl timed out. Stopping workers...");
                 executor.shutdownNow();
-                System.out.println("Some workers did not finish in time.");
             }
 
-            System.out.println("\nCrawling completed!");
+            System.out.println("\n================================");
+            System.out.println("         CRAWL COMPLETED");
+            System.out.println("================================");
+
             System.out.println("Unique URLs discovered: "
-                    + discoveredUrls.size());
+                    + crawlState.getDiscoveredCount());
+
+        } catch (InterruptedException e) {
+            executor.shutdownNow();
+            Thread.currentThread().interrupt();
+            System.out.println("Crawler interrupted.");
 
         } catch (Exception e) {
-
+            executor.shutdownNow();
             System.out.println("Crawler error: " + e.getMessage());
-
-            if (executor != null) {
-                executor.shutdownNow();
-            }
         }
     }
 }
-
