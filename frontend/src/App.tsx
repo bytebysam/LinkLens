@@ -512,18 +512,96 @@ function App() {
             <section className="status-banner">
               <div className="status-icon"><Icon name="network" /></div>
               <div className="status-copy">
-                <strong>Crawler is ready</strong>
-                <span>Waiting for a crawl session to begin.</span>
+                <strong>Welcome to LinkLens</strong>
+                <span>
+                  Your website exploration workspace is ready. Connect the Java crawler
+                  to begin a live crawl.
+                </span>
               </div>
-              <div className="ready-label"><i></i> READY</div>
+              <div className="ready-label"><i></i> PREVIEW</div>
+            </section>
+
+            <section className="panel" style={{ marginBottom: '20px' }}>
+              <PanelHeading
+                title="What is LinkLens?"
+                subtitle="Explore websites and understand how their pages connect."
+              />
+
+              <p style={{ lineHeight: 1.8, color: '#aeb1bd', marginBottom: '22px' }}>
+                LinkLens is a multithreaded web crawler. Give it a starting website,
+                and it can visit pages, discover links, and build a picture of how
+                those pages connect. Multiple workers can explore different pages
+                at the same time.
+              </p>
+
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                gap: '16px'
+              }}>
+                <div>
+                  <strong>01. Choose a website</strong>
+                  <p style={{ color: '#858998', lineHeight: 1.6 }}>
+                    Enter the website you want LinkLens to explore.
+                  </p>
+                </div>
+
+                <div>
+                  <strong>02. Explore pages</strong>
+                  <p style={{ color: '#858998', lineHeight: 1.6 }}>
+                    Worker threads visit pages and find links to other pages.
+                  </p>
+                </div>
+
+                <div>
+                  <strong>03. View the results</strong>
+                  <p style={{ color: '#858998', lineHeight: 1.6 }}>
+                    Review discovered URLs and see which pages succeeded or failed.
+                  </p>
+                </div>
+              </div>
+
+              <details style={{ marginTop: '20px', color: '#aeb1bd' }}>
+                <summary style={{ cursor: 'pointer', color: '#8da8ff' }}>
+                  Technical details: how does it work?
+                </summary>
+                <ul style={{ lineHeight: 1.9, paddingLeft: '22px' }}>
+                  <li><strong>Java:</strong> Runs the crawler.</li>
+                  <li><strong>Multithreading:</strong> Allows multiple pages to be processed concurrently.</li>
+                  <li><strong>ExecutorService:</strong> Manages the worker threads.</li>
+                  <li><strong>BlockingQueue:</strong> Holds URLs waiting to be processed.</li>
+                  <li><strong>Jsoup:</strong> Fetches and reads webpage content.</li>
+                  <li><strong>ConcurrentHashMap:</strong> Helps track discovered URLs safely.</li>
+                </ul>
+              </details>
             </section>
 
             <section className="stats-grid">
               {[
-                { title: 'DISCOVERED URLS', value: '0', description: 'Total unique URLs found', icon: 'urls' },
-                { title: 'PAGES CRAWLED', value: '0', description: 'Successfully processed', icon: 'page' },
-                { title: 'FAILED REQUESTS', value: '0', description: 'Requests that encountered errors', icon: 'warning' },
-                { title: 'ACTIVE WORKERS', value: '4 / 4', description: 'Configured worker threads', icon: 'workers' },
+                {
+                  title: 'DISCOVERED URLS',
+                  value: '—',
+                  description: 'Available when the live crawler is connected',
+                  icon: 'urls'
+                },
+                {
+                  title: 'PAGES CRAWLED',
+                  value: '—',
+                  description: 'Successful page visits',
+                  icon: 'page'
+                },
+                {
+                  title: 'FAILED REQUESTS',
+                  value: '—',
+                  description: 'Page requests that encountered errors',
+                  icon: 'warning'
+                },
+                {
+                  title: 'WORKER THREADS',
+                  value: String(workerCount),
+                  description: 'Configured workers for a crawl',
+                  icon: 'workers'
+                },
               ].map((stat) => (
                 <article className="stat-card" key={stat.title}>
                   <div className="stat-top">
@@ -538,16 +616,24 @@ function App() {
 
             <div className="content-grid">
               <WorkerPanel />
+
               <section className="panel activity-panel">
-                <PanelHeading title="Crawl activity" subtitle="Session performance" />
+                <PanelHeading
+                  title="Crawl activity"
+                  subtitle="Understand how your crawl is progressing"
+                />
                 <div className="empty-chart">
-                  <div className="chart-symbol"><Icon name="analytics" size={28} /></div>
-                  <strong>No activity yet</strong>
-                  <span>Start a crawl to see activity here.</span>
+                  <div className="chart-symbol">
+                    <Icon name="analytics" size={28} />
+                  </div>
+                  <strong>No live activity yet</strong>
+                  <span>
+                    Connect the Java crawler to see page visits and activity here.
+                  </span>
                 </div>
                 <div className="chart-footer">
                   <span>REQUESTS / MIN</span>
-                  <strong>-</strong>
+                  <strong>—</strong>
                 </div>
               </section>
             </div>
