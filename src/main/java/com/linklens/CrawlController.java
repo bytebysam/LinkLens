@@ -9,6 +9,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/crawl")
+@CrossOrigin(origins = "http://localhost:5173")
 public class CrawlController {
 
     private final CrawlerService crawlerService;
