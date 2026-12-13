@@ -1,8 +1,10 @@
+
 package com.linklens;
 
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -15,17 +17,25 @@ public class CrawlerService {
 
     private final ExecutorService crawlCoordinator = Executors.newCachedThreadPool();
 
+    private final ConcurrentHashMap<String, CrawlState> crawlSessions = new ConcurrentHashMap<>();
+
     public String startCrawl(String startUrl) {
 
         String sessionId = UUID.randomUUID().toString();
 
         CrawlState crawlState = new CrawlState(MAX_PAGES);
 
+        crawlSessions.put(sessionId, crawlState);
+
         crawlState.scheduleUrl(startUrl);
 
         crawlCoordinator.submit(() -> runCrawl(crawlState));
 
         return sessionId;
+    }
+
+    public CrawlState getCrawlSession(String sessionId) {
+        return crawlSessions.get(sessionId);
     }
 
     private void runCrawl(CrawlState crawlState) {
