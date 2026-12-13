@@ -1,3 +1,4 @@
+
 package com.linklens;
 
 import org.jsoup.Jsoup;
@@ -30,17 +31,20 @@ public class PageWorker implements Runnable {
                 break;
             }
 
+            boolean successful = false;
+
             try {
                 Document page = Jsoup.connect(url)
                         .userAgent("LinkLens/1.0")
                         .timeout(10000)
                         .get();
 
-                System.out.println("\nWorker: "
-                        + Thread.currentThread().getName());
-
-                System.out.println("URL: " + url);
-                System.out.println("Title: " + page.title());
+                synchronized (System.out) {
+                    System.out.println("\nWorker: "
+                            + Thread.currentThread().getName());
+                    System.out.println("URL: " + url);
+                    System.out.println("Title: " + page.title());
+                }
 
                 for (String discoveredUrl :
                         UrlExtractor.extractWikipediaUrls(page)) {
@@ -48,13 +52,17 @@ public class PageWorker implements Runnable {
                     crawlState.scheduleUrl(discoveredUrl);
                 }
 
+                successful = true;
+
             } catch (Exception e) {
 
-                System.out.println("\nFailed: " + url);
-                System.out.println("Reason: " + e.getMessage());
+                synchronized (System.out) {
+                    System.out.println("\nFailed: " + url);
+                    System.out.println("Reason: " + e.getMessage());
+                }
 
             } finally {
-                crawlState.pageFinished();
+                crawlState.pageFinished(successful);
             }
         }
     }
