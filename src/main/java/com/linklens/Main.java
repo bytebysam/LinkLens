@@ -1,3 +1,4 @@
+
 package com.linklens;
 
 import java.util.concurrent.ExecutorService;
@@ -46,8 +47,24 @@ public class Main {
             System.out.println("         CRAWL COMPLETED");
             System.out.println("================================");
 
-            System.out.println("Unique URLs discovered: "
+            System.out.println("\n========== CRAWL STATISTICS ==========");
+
+            System.out.println("URLs Discovered    : "
                     + crawlState.getDiscoveredCount());
+
+            System.out.println("Pages Successful   : "
+                    + crawlState.getSuccessfulCount());
+
+            System.out.println("Pages Failed       : "
+                    + crawlState.getFailedCount());
+
+            System.out.println("Active Pages       : "
+                    + crawlState.getActiveCount());
+
+            System.out.println("Pending URLs       : "
+                    + crawlState.getPendingCount());
+
+            System.out.println("======================================");
 
         } catch (InterruptedException e) {
             executor.shutdownNow();
