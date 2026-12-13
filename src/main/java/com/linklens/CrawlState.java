@@ -4,6 +4,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class CrawlState {
 
@@ -12,6 +13,12 @@ public class CrawlState {
 
     private final Set<String> discoveredUrls =
             ConcurrentHashMap.newKeySet();
+
+    private final AtomicInteger successfulPages =
+            new AtomicInteger(0);
+
+    private final AtomicInteger failedPages =
+            new AtomicInteger(0);
 
     private final int maxPages;
 
@@ -52,6 +59,18 @@ public class CrawlState {
         return urlQueue.remove();
     }
 
+    public synchronized void pageFinished(boolean successful) {
+
+        if (successful) {
+            successfulPages.incrementAndGet();
+        } else {
+            failedPages.incrementAndGet();
+        }
+
+        activePages--;
+        notifyAll();
+    }
+
     public synchronized void pageFinished() {
         activePages--;
         notifyAll();
@@ -59,5 +78,21 @@ public class CrawlState {
 
     public int getDiscoveredCount() {
         return discoveredUrls.size();
+    }
+
+    public int getSuccessfulCount() {
+        return successfulPages.get();
+    }
+
+    public int getFailedCount() {
+        return failedPages.get();
+    }
+
+    public synchronized int getActiveCount() {
+        return activePages;
+    }
+
+    public int getPendingCount() {
+        return urlQueue.size();
     }
 }
