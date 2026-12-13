@@ -2,6 +2,19 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import './App.css'
 
+type CrawlStats = {
+  discoveredUrls: number
+  successfulPages: number
+  failedPages: number
+  activePages: number
+  pendingUrls: number
+}
+
+type StartCrawlResponse = {
+  message: string
+  sessionId: string
+}
+
 type Page =
   | 'Overview'
   | 'Crawler Control'
@@ -99,23 +112,81 @@ function App() {
   const [crawlStatus, setCrawlStatus] = useState<'Idle' | 'Running' | 'Paused' | 'Completed' | 'Stopped'>('Idle')
   const [crawlProgress, setCrawlProgress] = useState(0)
   const [crawlElapsed, setCrawlElapsed] = useState(0)
+  const [sessionId, setSessionId] = useState<string | null>(null)
+  const [crawlStats, setCrawlStats] = useState<CrawlStats | null>(null)
 
   useEffect(() => {
     if (crawlStatus !== 'Running') return
 
     const timer = window.setInterval(() => {
-      setCrawlProgress((current) => Math.min(current + 5, 100))
       setCrawlElapsed((current) => current + 1)
-    }, 700)
+    }, 1000)
 
     return () => window.clearInterval(timer)
   }, [crawlStatus])
 
   useEffect(() => {
-    if (crawlProgress >= 100 && crawlStatus === 'Running') {
-      setCrawlStatus('Completed')
+    if (!sessionId) return
+
+    let cancelled = false
+
+    const fetchCrawlStats = async () => {
+      try {
+        const response = await fetch(
+          `http://localhost:8080/api/crawl/${sessionId}`
+        )
+
+        if (!response.ok) {
+          throw new Error('Unable to retrieve crawl statistics.')
+        }
+
+        const stats: CrawlStats = await response.json()
+
+        if (cancelled) return
+
+        setCrawlStats(stats)
+
+        const isComplete =
+          stats.activePages === 0 && stats.pendingUrls === 0
+
+        const processedPages =
+          stats.successfulPages + stats.failedPages
+
+        const progress = isComplete
+          ? 100
+          : Math.min(
+              99,
+              Math.round(
+                (processedPages / Math.max(stats.discoveredUrls, 1)) * 100
+              )
+            )
+
+        setCrawlProgress(progress)
+
+        if (isComplete && stats.discoveredUrls > 0) {
+          setCrawlStatus('Completed')
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setMessage(
+            error instanceof Error
+              ? error.message
+              : 'Could not connect to the LinkLens backend.'
+          )
+        }
+      }
     }
-  }, [crawlProgress, crawlStatus])
+
+    void fetchCrawlStats()
+    const timer = window.setInterval(() => {
+      void fetchCrawlStats()
+    }, 1000)
+
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [sessionId])
 
   function handleSaveSettings() {
     const pageLimit = Number(maxPages)
@@ -157,7 +228,45 @@ function App() {
 
     setSettingsMessage('Settings restored to defaults.')
   }
-  function handleStartSimulation(event: FormEvent<HTMLFormElement>) {
+  async function launchCrawl(url: string) {
+    try {
+      const response = await fetch('http://localhost:8080/api/crawl/start', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ startUrl: url }),
+      })
+
+      const result = await response.json()
+
+      if (!response.ok) {
+        throw new Error(result.error || 'Failed to start the crawl.')
+      }
+
+      const crawlResult = result as StartCrawlResponse
+
+      setSessionId(crawlResult.sessionId)
+      setCrawlStats(null)
+      setCrawlProgress(0)
+      setCrawlElapsed(0)
+      setCrawlStatus('Running')
+      setMessage(
+        `Crawl started for ${new URL(url).hostname}. Session ID: ${crawlResult.sessionId}`
+      )
+
+      return true
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : 'Could not connect to the LinkLens backend.'
+      )
+      return false
+    }
+  }
+
+  async function handleStartSimulation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     const pageLimit = Number(maxPages)
@@ -175,19 +284,19 @@ function App() {
         return
       }
 
-      setMessage('')
-      setCrawlProgress(0)
-      setCrawlElapsed(0)
-      setCrawlStatus('Running')
+      await launchCrawl(parsedUrl.toString())
     } catch {
       setMessage('Please enter a valid starting URL.')
     }
   }
 
   function handleStopSimulation() {
-    setCrawlStatus('Stopped')
+    setMessage(
+      'Stopping a running crawl is not supported by the backend yet. The crawl will continue until its queue is empty.'
+    )
   }
-  function handleStartCrawl(event: FormEvent<HTMLFormElement>) {
+
+  async function handleStartCrawl(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     const pageLimit = Number(maxPages)
@@ -205,10 +314,11 @@ function App() {
         return
       }
 
-      setMessage(
-        `Configuration saved: ${parsedUrl.hostname} - ${pageLimit} pages - ${workerCount} workers. Backend connection is not configured yet.`
-      )
-      setModalOpen(false)
+      const started = await launchCrawl(parsedUrl.toString())
+
+      if (started) {
+        setModalOpen(false)
+      }
     } catch {
       setMessage('Please enter a valid starting URL.')
     }
@@ -580,19 +690,19 @@ function App() {
               {[
                 {
                   title: 'DISCOVERED URLS',
-                  value: '—',
-                  description: 'Available when the live crawler is connected',
+                  value: crawlStats ? String(crawlStats.discoveredUrls) : '—',
+                  description: 'Unique URLs found in this crawl',
                   icon: 'urls'
                 },
                 {
                   title: 'PAGES CRAWLED',
-                  value: '—',
+                  value: crawlStats ? String(crawlStats.successfulPages) : '—',
                   description: 'Successful page visits',
                   icon: 'page'
                 },
                 {
                   title: 'FAILED REQUESTS',
-                  value: '—',
+                  value: crawlStats ? String(crawlStats.failedPages) : '—',
                   description: 'Page requests that encountered errors',
                   icon: 'warning'
                 },
@@ -784,7 +894,8 @@ function App() {
             </form>
 
             <div className="demo-note">
-              FRONTEND SIMULATION ONLY - NOT CONNECTED TO THE JAVA CRAWLER
+              CONNECTED TO THE JAVA CRAWLER API. PAUSE AND STOP CONTROLS ARE NOT
+              AVAILABLE YET.
             </div>
           </section>
         )
@@ -1373,7 +1484,7 @@ function App() {
 
               <div className="modal-note">
                 <Icon name="warning" size={16} />
-                This is a frontend preview. The Java crawler API will be connected later.
+                This starts a real crawl using the connected Java backend. The backend currently uses 4 workers and a 20-page limit.
               </div>
 
               <div className="modal-actions">
@@ -1381,7 +1492,7 @@ function App() {
                   Cancel
                 </button>
                 <button type="submit" className="primary-button">
-                  Save configuration
+                  Start crawl
                 </button>
               </div>
             </form>
