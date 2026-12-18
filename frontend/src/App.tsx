@@ -1,6 +1,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 import './App.css'
+import ImageSearch from './ImageSearch'
 
 type CrawlStats = {
   discoveredUrls: number
@@ -17,6 +18,7 @@ type StartCrawlResponse = {
 
 type Page =
   | 'Overview'
+    | 'Image Search'
   | 'Crawler Control'
   | 'URL Explorer'
   | 'Workers'
@@ -68,6 +70,7 @@ const urls = [
 
 const icons: Record<string, string> = {
   overview: 'M3 3h8v8H3z M13 3h8v5h-8z M13 10h8v11h-8z M3 13h8v8H3z',
+    image: 'M3 3h18v18H3z M7 14l3-3 3 3 2-2 4 4 M8 8h.01',
   crawler: 'M12 2v4 M12 18v4 M4.93 4.93l2.83 2.83 M16.24 16.24l2.83 2.83 M2 12h4 M18 12h4 M4.93 19.07l2.83-2.83 M16.24 7.76l2.83-2.83',
   urls: 'M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71 M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71',
   workers: 'M16 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2 M10 11a4 4 0 100-8 4 4 0 000 8 M20 8v6 M23 11h-6',
@@ -235,7 +238,11 @@ function App() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ startUrl: url }),
+                body: JSON.stringify({
+                    startUrl: url,
+                    maxPages: Number(maxPages),
+                    workerCount: Number(workerCount),
+                }),
       })
 
       const result = await response.json()
@@ -326,6 +333,7 @@ function App() {
 
   const navigation: { label: Page; icon: string }[] = [
     { label: 'Overview', icon: 'overview' },
+        { label: 'Image Search', icon: 'image' },
     { label: 'Crawler Control', icon: 'crawler' },
     { label: 'URL Explorer', icon: 'urls' },
     { label: 'Workers', icon: 'workers' },
@@ -616,6 +624,9 @@ function App() {
   }
   function renderPage() {
     switch (activePage) {
+            case 'Image Search':
+                return <ImageSearch />
+
       case 'Overview':
         return (
           <>
@@ -819,8 +830,7 @@ function App() {
                     flexWrap: 'wrap'
                   }}>
                     <strong>Session status</strong>
-                    <span className={`worker-status ${
-                      crawlStatus === 'Running' ? 'active' : 'idle'
+                                        <span className={`worker-status ${crawlStatus === 'Running' ? 'active' : 'idle'
                     }`}>
                       <i></i>{crawlStatus}
                     </span>
@@ -1332,7 +1342,7 @@ function App() {
 
         <div className="nav-label">WORKSPACE</div>
         <nav className="navigation">
-          {navigation.slice(0, 5).map((item) => (
+                    {navigation.slice(0, 6).map((item) => (
             <button
               key={item.label}
               className={`nav-item ${activePage === item.label ? 'selected' : ''}`}
@@ -1346,7 +1356,7 @@ function App() {
 
         <div className="nav-label second-label">SYSTEM</div>
         <nav className="navigation">
-          {navigation.slice(5).map((item) => (
+                    {navigation.slice(6).map((item) => (
             <button
               key={item.label}
               className={`nav-item ${activePage === item.label ? 'selected' : ''}`}
@@ -1380,14 +1390,17 @@ function App() {
 
         <section className="page-heading">
           <div>
-            <div className="eyebrow">NETWORK INTELLIGENCE PLATFORM</div>
+                        <div className="eyebrow">{activePage === 'Image Search' ? 'IMAGE DISCOVERY & DOWNLOAD' : 'NETWORK INTELLIGENCE PLATFORM'}</div>
             <h1>{activePage === 'Overview' ? 'Command Center' : activePage}<span>.</span></h1>
             <p>
               {activePage === 'Overview'
                 ? 'Monitor your crawler, inspect discovered URLs and track system activity.'
+                                : activePage === 'Image Search'
+                                    ? 'Find images on public webpages, preview them and download available files.'
                 : `Manage and monitor ${activePage.toLowerCase()}.`}
             </p>
           </div>
+                    {activePage !== 'Image Search' && (
           <button
             className="primary-button"
             onClick={() => {
@@ -1397,6 +1410,7 @@ function App() {
           >
             + New crawl
           </button>
+                    )}
         </section>
 
         {message && (

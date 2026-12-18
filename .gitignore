@@ -3,3 +3,21 @@ target/
 .idea/
 .vscode/
 *.log
+
+# Local environment and generated files
+.env
+.env.*
+*.bak
+*.java.bak
+
+# Frontend dependencies and builds
+frontend/node_modules/
+frontend/dist/
+
+# Local SearXNG secrets
+searxng/config/settings.yml
+
+# Local test downloads and accidental files
+test-photo.jpg
+frontend/frontend@0.0.0
+frontend/tsc
