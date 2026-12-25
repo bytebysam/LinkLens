@@ -1,48 +1,74 @@
 # LinkLens
 
-A Java-based multithreaded web crawler built to explore concurrent task processing, shared work queues, and thread-safe URL tracking.
+**A web crawling and image discovery application built with Java and React.**
 
-LinkLens fetches the Wikipedia homepage, discovers a small set of language-specific Wikipedia links, and processes those URLs concurrently using a configurable Java thread pool.
+LinkLens brings together two ways of exploring the web: a multithreaded crawler that fetches and processes pages, and an image search feature that helps users find, preview, filter, and download images.
 
-> **Project status:** Learning project in active development. The current version processes a limited set of links discovered from the start page; recursive crawling and production-grade crawl policies are planned, not yet implemented.
+The crawler explores Java concurrency through worker threads, shared queues, and thread-safe URL tracking. The image search feature uses a SearXNG instance through a Spring Boot API, with a React interface for browsing image results.
 
-## Why LinkLens?
+> **Project status:** The repository contains a working crawler prototype and an image search interface with backend integration. Recursive crawling and the comments collection/analysis feature are not included in the current scope.
 
-The project is a hands-on exploration of Java concurrency through a practical networking task. It demonstrates how independent workers can share work safely, how a thread pool manages concurrent tasks, and how duplicate discoveries can be tracked with concurrent collections.
+## What LinkLens can do
 
-## Current features
-
-- **HTML parsing:** Uses [Jsoup](https://jsoup.org/) to fetch and parse the start page.
-- **Link extraction:** Selects language-specific Wikipedia homepage links.
-- **Shared work queue:** Uses `LinkedBlockingQueue` to distribute URLs among workers.
-- **Concurrent processing:** Uses `ExecutorService` with a fixed-size thread pool.
-- **Thread-safe URL tracking:** Uses `ConcurrentHashMap.newKeySet()` to avoid adding the same discovered URL more than once during initial discovery.
-- **Configurable limits:** Worker count and the number of URLs collected from the start page are controlled by constants.
-- **Basic failure handling:** Reports failed page requests without stopping the other workers.
-- **Graceful worker signalling:** Uses queue stop signals and executor shutdown/termination handling.
+- **Crawl web pages:** Fetch and process discovered URLs using multiple Java worker threads.
+- **Search for images:** Search image results through SearXNG using a keyword.
+- **Browse image results:** View previews, titles, source pages, and available image dimensions.
+- **Filter results:** Narrow image results by landscape, portrait, or square orientation.
+- **Download images:** Use the backend download endpoint to download selected images.
+- **Track URLs safely:** Use concurrent collections to manage discovered URLs during crawling.
 
 ## Tech stack
 
 | Technology | Purpose |
 |---|---|
-| Java 25 | Core language and concurrency APIs |
-| Maven | Build and dependency management |
-| Jsoup 1.20.1 | HTTP fetching and HTML parsing |
-| ExecutorService | Worker-thread pool |
+| Java 25 | Crawler and Spring Boot backend |
+| Spring Boot | REST API for crawling and image search |
+| React, TypeScript, Vite | Frontend interface |
+| SearXNG | Image search provider |
+| Jsoup | HTML fetching and parsing |
+| ExecutorService | Concurrent crawler workers |
 | BlockingQueue | Shared URL work queue |
-| ConcurrentHashMap | Thread-safe URL set |
+| ConcurrentHashMap | Thread-safe URL tracking |
+| Maven | Java build and dependency management |
 
-## How it works
+## Web crawler
 
-1. The application fetches the Wikipedia homepage.
-2. Jsoup extracts matching language-specific Wikipedia links.
-3. A concurrent set tracks URLs discovered from the homepage, while a blocking queue stores the URLs to process.
-4. A fixed thread pool starts the configured number of `PageWorker` tasks.
-5. Each worker takes a URL from the shared queue, fetches the page, and prints its title.
-6. Stop signals tell the workers to finish, and the executor is shut down.
+The crawler is a hands-on exploration of Java concurrency. It fetches a starting page, extracts matching links, and processes URLs concurrently.
+
+Current crawler concepts include:
+- Creating concurrent workers with `Runnable`
+- Managing threads with `ExecutorService`
+- Coordinating work with `BlockingQueue`
+- Tracking shared state with concurrent collections
+- Handling network exceptions and worker shutdown
+
+The current crawler processes a limited set of discovered links. Recursive crawling and production-grade crawl policies are planned, not yet implemented.
+
+## Image search
+
+The image search feature lets users enter a keyword and browse image results returned by a locally configured SearXNG instance.
+
+It currently supports:
+- Keyword-based image search
+- Image previews and source-page links
+- Available image dimensions and result metadata
+- Orientation filters for landscape, portrait, and square images
+- Duplicate and relevance filtering in the backend
+- Image downloads through the Spring Boot API
+
+The frontend sends search requests to the backend, which queries SearXNG and returns structured image results. The SearXNG service must be running for image search to work.
+
+## How the crawler works
+
+1. The application fetches a starting webpage.
+2. Jsoup extracts matching links.
+3. A concurrent set tracks discovered URLs, while a blocking queue stores URLs to process.
+4. A fixed thread pool starts the configured worker tasks.
+5. Each worker takes a URL from the shared queue, fetches the page, and processes its title.
+6. Stop signals allow workers to finish, and the executor is shut down.
 
 ```text
-Wikipedia homepage
+Starting webpage
        |
        v
    Jsoup parser
@@ -59,7 +85,7 @@ Wikipedia homepage
    Worker 1               Worker 2 ... Worker N
        |                      |
        v                      v
-  Fetch + title           Fetch + title
+  Fetch + process         Fetch + process
        |                      |
        +----------+-----------+
                   |
@@ -73,6 +99,8 @@ Wikipedia homepage
 
 - JDK 25 or later
 - Apache Maven 3.10 or later
+- Node.js and npm
+- Docker (for running the SearXNG service)
 - Internet connection
 
 Verify your installations:
@@ -80,9 +108,11 @@ Verify your installations:
 ```powershell
 java -version
 mvn -version
+node -version
+npm -version
 ```
 
-### Build
+### Backend
 
 Clone the repository:
 
@@ -91,78 +121,52 @@ git clone https://github.com/bytebysam/LinkLens.git
 cd LinkLens
 ```
 
-Compile the project:
+Build and run the Spring Boot application using your preferred Maven workflow.
+
+### Frontend
 
 ```powershell
-mvn clean compile
+cd frontend
+npm install
+npm run dev
 ```
 
-### Run
-
-```powershell
-mvn org.codehaus.mojo:exec-maven-plugin:3.5.0:java "-Dexec.mainClass=com.linklens.Main"
-```
-
-The application prints the worker name, URL, and page title for each processed page. Network responses can vary; a website may reject or rate-limit a request.
-
-## Configuration
-
-The current settings are in `Main.java`:
-
-```java
-private static final int WORKER_COUNT = 4;
-private static final int MAX_PAGES = 5;
-```
-
-- `WORKER_COUNT` controls the number of worker tasks in the fixed thread pool.
-- `MAX_PAGES` currently limits how many matching URLs are collected from the homepage. It is **not yet a recursive crawl-depth or total-site page limit**.
+The frontend expects the backend at `http://localhost:8080`. The image search API expects SearXNG at `http://localhost:8081` by default; this can be changed using the `linklens.searxng.base-url` application property.
 
 ## Project structure
 
 ```text
 LinkLens/
+├── frontend/
+│   └── src/
+│       ├── App.tsx
+│       └── ImageSearch.tsx
 ├── src/
-│   └── main/
-│       └── java/
-│           └── com/
-│               └── linklens/
-│                   ├── Main.java
-│                   └── PageWorker.java
-├── .gitignore
-└── pom.xml
+│   ├── main/java/com/linklens/
+│   │   ├── CrawlerService.java
+│   │   ├── PageWorker.java
+│   │   ├── SearxngImageSearchController.java
+│   │   └── ImageDownloadController.java
+│   └── test/
+├── searxng/
+├── pom.xml
+└── README.md
 ```
 
-## Engineering concepts explored
+## What's next
 
-- Creating concurrent workers with `Runnable`
-- Managing threads with `ExecutorService`
-- Coordinating work with `BlockingQueue`
-- Tracking shared state with concurrent collections
-- Handling network exceptions and worker shutdown
+- Expand the crawler to support bounded recursive crawling.
+- Add crawl statistics and configurable crawl limits.
+- Improve automated tests and error handling.
+- Continue refining image search and result handling.
 
-## Roadmap
+## Responsible use
 
-- [ ] Add automated tests for URL filtering and queue behaviour
-- [ ] Separate URL discovery, fetching, and result handling into focused components
-- [ ] Track visited URLs across the full crawl lifecycle
-- [ ] Discover links from fetched pages and support bounded recursive crawling
-- [ ] Add crawl statistics (successful requests, failures, and elapsed time)
-- [ ] Add configurable request delays, domain limits, and robots.txt handling
-- [ ] Export crawl results to CSV or JSON
-- [ ] Add structured logging and clearer configuration
-
-## Responsible crawling
-
-This project currently uses a small URL limit and a request timeout. Any expansion should respect each site's robots.txt policy, terms of service, rate limits, and server capacity. Do not use the crawler for aggressive or unauthorized scraping.
+Use crawling and image search responsibly. Respect website terms, robots.txt policies, rate limits, copyright, and the rights of image owners. Check image licences and usage terms before reusing or publishing downloaded images.
 
 ## Author
 
-**Sam**  
-Computer Science student | Java | Data Structures | Concurrency
+**Sam** — Computer Science student
 
 - GitHub: [@bytebysam](https://github.com/bytebysam)
-- Project repository: [LinkLens](https://github.com/bytebysam/LinkLens)
-
----
-
-If you're reviewing this project, the source code is intentionally kept small so the concurrency flow can be followed from URL discovery to worker execution.
+- Project: [LinkLens](https://github.com/bytebysam/LinkLens)
