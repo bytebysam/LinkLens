@@ -1,10 +1,10 @@
 # LinkLens
 
-**A web crawling and image discovery application built with Java and React.**
+**LinkLens** is a web exploration application that combines a multithreaded web crawler with image discovery.
 
-LinkLens brings together two ways of exploring the web: a multithreaded crawler that fetches and processes pages, and an image search feature that helps users find, preview, filter, and download images.
+The crawler uses Java worker threads and shared concurrent data structures to fetch and process discovered pages. Its image search feature connects a React interface to a Spring Boot API and a SearXNG instance, allowing users to search, preview, filter, and download image results.
 
-The crawler explores Java concurrency through worker threads, shared queues, and thread-safe URL tracking. The image search feature uses a SearXNG instance through a Spring Boot API, with a React interface for browsing image results.
+The project explores practical web crawling, Java concurrency, and API-based integration in one application.
 
 > **Project status:** The repository contains a working crawler prototype and an image search interface with backend integration. Recursive crawling and the comments collection/analysis feature are not included in the current scope.
 
